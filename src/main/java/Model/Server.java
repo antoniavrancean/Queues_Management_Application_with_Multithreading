@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class Server implements Runnable {
     private BlockingQueue<Task> tasks;
     private AtomicInteger waitingPeriod;
+    private volatile boolean running = true;
 
     public Server( ) {
         this.tasks = new LinkedBlockingQueue<Task>();
@@ -18,26 +19,31 @@ public class Server implements Runnable {
         waitingPeriod.addAndGet(newTask.getServiceTime());
     }
 
+    public synchronized void tick(){
+        Task current = tasks.peek();
+        if(current != null){
+            current.setServiceTime(current.getServiceTime() - 1);
+            waitingPeriod.decrementAndGet();
+            if(current.getServiceTime() <= 0){
+                tasks.poll();
+            }
+        }
+    }
+
     @Override
     public void run(){
-        while(true){
+        while(running){
             try{
-                Task current = tasks.peek();
-                if (current != null) {
-                    Thread.sleep(1000);
-                    current.setServiceTime(current.getServiceTime() - 1);
-                    waitingPeriod.decrementAndGet();
-                    if (current.getServiceTime() <= 0) {
-                        tasks.poll();
-                    }
-                } else{
-                    Thread.sleep(100);
-                }
+                Thread.sleep(100);
             } catch(InterruptedException e){
                 Thread.currentThread().interrupt();
                 return;
             }
         }
+    }
+
+    public void stop(){
+        running = false;
     }
 
     //pt ShorthestQueueStrategy

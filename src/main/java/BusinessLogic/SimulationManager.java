@@ -11,52 +11,38 @@ import java.io.PrintWriter;
 import java.util.*;
 
 public class SimulationManager implements Runnable{
-    //teoretic le citim din interfata, acum de test
-    public int timeLimit = 60;
-    public int minArrivalTime = 2;
-    public int maxArrivalTime = 30;
-    public int minServiceTime = 2;
-    public int maxServiceTime = 4;
-    public int numberOfServers = 2;
-    public int numberOfClients = 4;
-    public SelectionPolicy selectionPolicy = SelectionPolicy.SHORTEST_TIME;
+    public int timeLimit;
+    public int minArrivalTime;
+    public int maxArrivalTime;
+    public int minServiceTime;
+    public int maxServiceTime;
+    public int numberOfServers;
+    public int numberOfClients;
+    public SelectionPolicy selectionPolicy;
 
     private Scheduler scheduler;
     private SimulationFrame frame;
     private List<Task> generatedTasks;
 
-    //statistice
-    private double totalWaitingTime = 0;
-    private int totalClientsServed = 0;
-
     public SimulationManager(SimulationFrame frame) {
         this.frame = frame;
     }
 
-/*    public SimulationManager() {
-        scheduler = new Scheduler(numberOfServers, numberOfClients);
-        scheduler.changeStrategy(selectionPolicy);
-        generatedTasks = new ArrayList<>();
-        generateNRandomTasks();
-    }
-*/
-
     private void initFromFrame() {
         numberOfClients = frame.getNumClients();
         numberOfServers = frame.getNumQueues();
-        timeLimit       = frame.getTimeLimit();
-        minArrivalTime  = frame.getMinArrival();
-        maxArrivalTime  = frame.getMaxArrival();
-        minServiceTime  = frame.getMinService();
-        maxServiceTime  = frame.getMaxService();
-        selectionPolicy = frame.isShortestTime()
-                ? SelectionPolicy.SHORTEST_TIME
-                : SelectionPolicy.SHORTEST_QUEUE;
+        timeLimit = frame.getTimeLimit();
+        minArrivalTime = frame.getMinArrival();
+        maxArrivalTime = frame.getMaxArrival();
+        minServiceTime = frame.getMinService();
+        maxServiceTime = frame.getMaxService();
+        selectionPolicy = frame.isShortestTime() ? SelectionPolicy.SHORTEST_TIME : SelectionPolicy.SHORTEST_QUEUE;
     }
 
-    private void generateNRandomTasks(){
+    private void generateNRandomTasks() {
         Random random = new Random();
-        for(int i = 1; i <= numberOfClients; i++){
+        generatedTasks = new ArrayList<>();
+        for (int i = 1; i <= numberOfClients; i++) {
             int arrival = minArrivalTime + random.nextInt(maxArrivalTime - minArrivalTime + 1);
             int service = minServiceTime + random.nextInt(maxServiceTime - minServiceTime + 1);
             generatedTasks.add(new Task(i, arrival, service));
@@ -71,25 +57,22 @@ public class SimulationManager implements Runnable{
 
         scheduler = new Scheduler(numberOfServers, numberOfClients);
         scheduler.changeStrategy(selectionPolicy);
-
         //zicem GUI cate cozi sa creeze
         frame.initQueues(numberOfServers);
 
-        //mica intarziere ca sa creem panourile
+        //intarziem ca sa creem panourile
         try {
             Thread.sleep(200);
         } catch (InterruptedException ignored) {}
 
-        PrintWriter log = openLogFile();
+        PrintWriter log1 = openLogFile("simulation_log1.txt");
+        PrintWriter log2 = openLogFile("simulation_log2.txt");
 
         int currentTime = 0;
-        totalWaitingTime = 0;
-        totalClientsServed = 0;
         int peakHour = 0;
         int peakClients = 0;
-
-        //sa stim cand intra fiecare task in queue (ca sa putem calcula waiting time)
-        Map<Integer, Integer> dispatchTime = new HashMap<>();
+        double totalServiceTime = 0;
+        int totalClientsDispatched = 0;
 
         while (currentTime < timeLimit) {
             //eliberam clientii care au arrival time <= current time
@@ -97,28 +80,34 @@ public class SimulationManager implements Runnable{
             while (it.hasNext()) {
                 Task t = it.next();
                 if (t.getArrivalTime() <= currentTime) {
-                    dispatchTime.put(t.getID(), currentTime);
-                    totalWaitingTime += (currentTime - t.getArrivalTime());
-                    totalClientsServed++;
+                    totalServiceTime += t.getServiceTime();
+                    totalClientsDispatched++;
                     scheduler.dispatchTask(t);
                     it.remove();
                 }
             }
 
+
+
             //pt a vedea peak hour
-            int inSystem = clientsInSystem();
+            int inSystem = clientsInQueues();
             if (inSystem > peakClients) {
                 peakClients = inSystem;
                 peakHour = currentTime;
             }
 
-
+            //creem fisierele de log
             String entry = buildLogEntry(currentTime);
             frame.updateTime(currentTime);
             updateGuiQueues();
             updateGuiWaiting();
             frame.appendLog(entry);
-            if (log != null) log.print(entry);
+            writeToLog(log1, entry);
+            writeToLog(log2, entry);
+
+            for(Server s : scheduler.getServers()){
+                s.tick();
+            }
 
             if (generatedTasks.isEmpty() && allQueuesEmpty()) break;
 
@@ -132,21 +121,27 @@ public class SimulationManager implements Runnable{
         }
 
         //construim statisticile
-        double avgWaiting = totalClientsServed > 0
-                ? totalWaitingTime / totalClientsServed : 0;
-        double avgService = (minServiceTime + maxServiceTime) / 2.0;
+        double avgWaiting = computeAvgWaiting();
+        double avgService =totalClientsDispatched > 0 ? totalServiceTime / totalClientsDispatched : 0;
 
         String results = String.format(
                 "Average waiting time: %.2f%nAverage service time: %.2f%nPeak hour: %d%n",
                 avgWaiting, avgService, peakHour);
+        
         frame.appendLog(results);
         frame.showResults(avgWaiting, avgService, peakHour);
+        writeToLog(log1, results);
+        writeToLog(log2, results);
+        closeLog(log1);
+        closeLog(log2);
 
-        if (log != null) {
-            log.print(results);
-            log.close();
-        }
+        for(Server s: scheduler.getServers()) s.stop();
     }
+
+    private double computeAvgWaiting() {
+        return scheduler.getAverageWaitingTime();
+    }
+
     private String buildLogEntry(int currentTime) {
         StringBuilder sb = new StringBuilder();
         sb.append("Time ").append(currentTime).append("\n");
@@ -206,19 +201,31 @@ public class SimulationManager implements Runnable{
         return true;
     }
 
-    private int clientsInSystem() {
-        int count = generatedTasks.size();
+    private int clientsInQueues() {
+        int count = 0;
         for (Server s : scheduler.getServers()) count += s.getQueueSize();
         return count;
     }
 
-    private PrintWriter openLogFile() {
+    private int clientsInSystem() {
+        return generatedTasks.size() + clientsInQueues();
+    }
+
+    private PrintWriter openLogFile(String filename) {
         try {
-            return new PrintWriter(new FileWriter("simulation_log.txt"));
+            return new PrintWriter(new FileWriter(filename));
         } catch (IOException e) {
-            System.err.println("Could not open log file: " + e.getMessage());
+            System.err.println("Could not open log file " + filename + ": " + e.getMessage());
             return null;
         }
+    }
+
+    private void writeToLog(PrintWriter pw, String text) {
+        if (pw != null) pw.print(text);
+    }
+
+    private void closeLog(PrintWriter pw) {
+        if (pw != null) pw.close();
     }
 
     public static void main(String[] args) {
