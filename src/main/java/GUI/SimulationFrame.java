@@ -8,26 +8,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SimulationFrame extends JFrame {
-    // --- Setup panel fields ---
+    //panel fields
     private JTextField tfClients, tfQueues, tfTimeLimit;
     private JTextField tfMinArrival, tfMaxArrival;
     private JTextField tfMinService, tfMaxService;
     private JComboBox<String> cbStrategy;
     private JButton btnStart;
 
-    // --- Simulation panel ---
+    //simulation panel
     private JLabel lblCurrentTime;
     private JTextArea taWaiting;
     private JPanel queuesPanel;
     private List<JTextArea> queueAreas;
 
-    // --- Results panel ---
+    //results panel
     private JLabel lblAvgWaiting, lblAvgService, lblPeakHour;
 
-    // --- Log panel ---
+    //log panel
     private JTextArea taLog;
 
-    // Callback to start simulation
+    //callback to start simulation
     private Runnable onStart;
 
     public SimulationFrame() {
@@ -116,12 +116,12 @@ public class SimulationFrame extends JFrame {
                 TitledBorder.LEFT, TitledBorder.TOP,
                 new Font("SansSerif", Font.BOLD, 12), new Color(60, 100, 180)));
 
-        // Current time
+        //curr time
         lblCurrentTime = new JLabel("Time: -");
         lblCurrentTime.setFont(new Font("Monospaced", Font.BOLD, 14));
         lblCurrentTime.setBorder(new EmptyBorder(4, 6, 4, 6));
 
-        // Waiting clients
+        //waiting clients
         JPanel waitPanel = new JPanel(new BorderLayout());
         waitPanel.setBorder(BorderFactory.createTitledBorder("Waiting clients"));
         taWaiting = new JTextArea(2, 30);
@@ -130,7 +130,7 @@ public class SimulationFrame extends JFrame {
         taWaiting.setLineWrap(true);
         waitPanel.add(new JScrollPane(taWaiting));
 
-        // Queues panel (will be rebuilt when simulation starts)
+        //queues panel
         queuesPanel = new JPanel();
         queuesPanel.setLayout(new BoxLayout(queuesPanel, BoxLayout.Y_AXIS));
         queuesPanel.setBorder(BorderFactory.createTitledBorder("Queues"));
@@ -172,8 +172,6 @@ public class SimulationFrame extends JFrame {
         }
         return p;
     }
-
-    // ---- Public API called by SimulationManager ----
 
     public void initQueues(int numQueues) {
         SwingUtilities.invokeLater(() -> {
@@ -225,8 +223,6 @@ public class SimulationFrame extends JFrame {
             btnStart.setEnabled(true);
         });
     }
-
-    // ---- Getters for setup values ----
 
     public int getNumClients() { return parseInt(tfClients, 4); }
     public int getNumQueues()  { return parseInt(tfQueues, 2); }

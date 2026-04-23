@@ -72,7 +72,7 @@ public class SimulationManager implements Runnable{
 
         while (currentTime <= timeLimit) {
 
-            // 1. dispatch task-uri
+            //dispatch task-uri
             Iterator<Task> it = generatedTasks.iterator();
             while (it.hasNext()) {
                 Task t = it.next();
@@ -85,14 +85,14 @@ public class SimulationManager implements Runnable{
                 }
             }
 
-            // 2. peak hour
+            //peak hour
             int inQueues = clientsInQueues();
             if (inQueues > peakClients) {
                 peakClients = inQueues;
                 peakHour = currentTime;
             }
 
-            // 3. loghează
+            //scriem in fisierul log
             String entry = buildLogEntry(currentTime);
             frame.updateTime(currentTime);
             updateGuiQueues();
@@ -100,9 +100,7 @@ public class SimulationManager implements Runnable{
             frame.appendLog(entry);
             writeToLog(log, entry);
 
-            // 4. NU mai apelezi tick() — serverele procesează singure pe thread-uri proprii
-
-            // 5. oprire
+            //oprim
             if (generatedTasks.isEmpty() && allQueuesEmpty()) break;
 
             currentTime++;
