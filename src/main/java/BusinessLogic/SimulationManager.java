@@ -50,23 +50,19 @@ public class SimulationManager implements Runnable{
         Collections.sort(generatedTasks);
     }
 
+
     @Override
-    public void run(){
+    public void run() {
         initFromFrame();
         generateNRandomTasks();
 
         scheduler = new Scheduler(numberOfServers, numberOfClients);
         scheduler.changeStrategy(selectionPolicy);
-        //zicem GUI cate cozi sa creeze
         frame.initQueues(numberOfServers);
 
-        //intarziem ca sa creem panourile
-        try {
-            Thread.sleep(200);
-        } catch (InterruptedException ignored) {}
+        try { Thread.sleep(200); } catch (InterruptedException ignored) {}
 
-        PrintWriter log1 = openLogFile("simulation_log1.txt");
-        PrintWriter log2 = openLogFile("simulation_log2.txt");
+        PrintWriter log = openLogFile("simulation_log.txt");
 
         int currentTime = 0;
         int peakHour = 0;
@@ -74,12 +70,14 @@ public class SimulationManager implements Runnable{
         double totalServiceTime = 0;
         int totalClientsDispatched = 0;
 
-        while (currentTime < timeLimit) {
-            //eliberam clientii care au arrival time <= current time
+        while (currentTime <= timeLimit) {
+
+            // 1. dispatch task-uri
             Iterator<Task> it = generatedTasks.iterator();
             while (it.hasNext()) {
                 Task t = it.next();
                 if (t.getArrivalTime() <= currentTime) {
+                    t.setWaitingTime(currentTime - t.getArrivalTime());
                     totalServiceTime += t.getServiceTime();
                     totalClientsDispatched++;
                     scheduler.dispatchTask(t);
@@ -87,28 +85,24 @@ public class SimulationManager implements Runnable{
                 }
             }
 
-
-
-            //pt a vedea peak hour
-            int inSystem = clientsInQueues();
-            if (inSystem > peakClients) {
-                peakClients = inSystem;
+            // 2. peak hour
+            int inQueues = clientsInQueues();
+            if (inQueues > peakClients) {
+                peakClients = inQueues;
                 peakHour = currentTime;
             }
 
-            //creem fisierele de log
+            // 3. loghează
             String entry = buildLogEntry(currentTime);
             frame.updateTime(currentTime);
             updateGuiQueues();
             updateGuiWaiting();
             frame.appendLog(entry);
-            writeToLog(log1, entry);
-            writeToLog(log2, entry);
+            writeToLog(log, entry);
 
-            for(Server s : scheduler.getServers()){
-                s.tick();
-            }
+            // 4. NU mai apelezi tick() — serverele procesează singure pe thread-uri proprii
 
+            // 5. oprire
             if (generatedTasks.isEmpty() && allQueuesEmpty()) break;
 
             currentTime++;
@@ -120,22 +114,20 @@ public class SimulationManager implements Runnable{
             }
         }
 
-        //construim statisticile
-        double avgWaiting = computeAvgWaiting();
-        double avgService =totalClientsDispatched > 0 ? totalServiceTime / totalClientsDispatched : 0;
+        double avgWaiting = scheduler.getAverageWaitingTime();
+        double avgService = totalClientsDispatched > 0
+                ? totalServiceTime / totalClientsDispatched : 0;
 
         String results = String.format(
                 "Average waiting time: %.2f%nAverage service time: %.2f%nPeak hour: %d%n",
                 avgWaiting, avgService, peakHour);
-        
+
         frame.appendLog(results);
         frame.showResults(avgWaiting, avgService, peakHour);
-        writeToLog(log1, results);
-        writeToLog(log2, results);
-        closeLog(log1);
-        closeLog(log2);
+        writeToLog(log, results);
+        closeLog(log);
 
-        for(Server s: scheduler.getServers()) s.stop();
+        for (Server s : scheduler.getServers()) s.stop();
     }
 
     private double computeAvgWaiting() {
@@ -196,7 +188,7 @@ public class SimulationManager implements Runnable{
 
     private boolean allQueuesEmpty() {
         for (Server s : scheduler.getServers()) {
-            if (s.getQueueSize() > 0) return false;
+            if (s.getWaitingPeriod() > 0) return false;
         }
         return true;
     }

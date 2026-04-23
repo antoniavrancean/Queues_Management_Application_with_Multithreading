@@ -19,30 +19,34 @@ public class Server implements Runnable {
         waitingPeriod.addAndGet(newTask.getServiceTime());
     }
 
-    public synchronized void tick(){
-        Task current = tasks.peek();
-        if(current != null){
-            current.setServiceTime(current.getServiceTime() - 1);
-            waitingPeriod.decrementAndGet();
-            if(current.getServiceTime() <= 0){
-                tasks.poll();
-            }
-        }
-    }
-
     @Override
-    public void run(){
-        while(running){
-            try{
-                Thread.sleep(100);
-            } catch(InterruptedException e){
-                Thread.currentThread().interrupt();
-                return;
+    public void run() {
+        while (running) {
+            Task current = tasks.peek();
+            if (current != null) {
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                current.decrementServiceTime();
+                waitingPeriod.decrementAndGet();
+                if (current.getServiceTime() <= 0) {
+                    tasks.poll();
+                }
+            } else {
+                try {
+                    Thread.sleep(100);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
             }
         }
     }
 
-    public void stop(){
+    public void stop() {
         running = false;
     }
 

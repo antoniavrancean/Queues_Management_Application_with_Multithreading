@@ -3,8 +3,9 @@ package Model;
 public class Task implements Comparable<Task> {
     private int ID;
     private int arrivalTime;
-    private int serviceTime;
+    private volatile int serviceTime;
     private int waitingTime;
+
 
     public Task(int ID, int arrivalTime, int serviceTime) {
         this.ID = ID;
@@ -13,7 +14,9 @@ public class Task implements Comparable<Task> {
         this.waitingTime = 0;
     }
 
-
+    public void decrementServiceTime(){
+        this.serviceTime--;
+    }
 
     @Override
     public String toString() {
@@ -34,7 +37,6 @@ public class Task implements Comparable<Task> {
 
     @Override
     public int compareTo(Task o) {
-
         return Integer.compare(this.arrivalTime, o.arrivalTime);
     }
 }

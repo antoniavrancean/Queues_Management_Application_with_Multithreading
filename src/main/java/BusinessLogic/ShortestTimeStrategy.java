@@ -14,7 +14,6 @@ public class ShortestTimeStrategy implements Strategy{
                 min = s;
             }
         }
-        t.setWaitingTime(min.getWaitingPeriod());
         min.addTask(t);
     }
 }
