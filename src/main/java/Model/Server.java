@@ -22,10 +22,10 @@ public class Server implements Runnable {
     @Override
     public void run() {
         while (running) {
-            Task current = tasks.peek();
+            Task current = tasks.peek();//ne uitam la primul task
             if (current != null) {
                 try {
-                    Thread.sleep(1000);
+                    Thread.sleep(1000); //asteptam o secunda
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     return;
@@ -33,11 +33,11 @@ public class Server implements Runnable {
                 current.decrementServiceTime();
                 waitingPeriod.decrementAndGet();
                 if (current.getServiceTime() <= 0) {
-                    tasks.poll();
+                    tasks.poll();   //scoatem task ul terminal din coada
                 }
             } else {
                 try {
-                    Thread.sleep(100);
+                    Thread.sleep(100); //daca coada e goala,mai asteptam putin
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     return;

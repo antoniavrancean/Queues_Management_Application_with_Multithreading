@@ -53,10 +53,10 @@ public class SimulationManager implements Runnable{
 
     @Override
     public void run() {
-        initFromFrame();
+        initFromFrame(); //citim valorie din GUI
         generateNRandomTasks();
 
-        scheduler = new Scheduler(numberOfServers, numberOfClients);
+        scheduler = new Scheduler(numberOfServers, numberOfClients); //se creeaza si pornesc therad-urile din server
         scheduler.changeStrategy(selectionPolicy);
         frame.initQueues(numberOfServers);
 
@@ -72,7 +72,7 @@ public class SimulationManager implements Runnable{
 
         while (currentTime <= timeLimit) {
 
-            //dispatch task-uri
+            //dam drumul la task-uri
             Iterator<Task> it = generatedTasks.iterator();
             while (it.hasNext()) {
                 Task t = it.next();
@@ -85,7 +85,7 @@ public class SimulationManager implements Runnable{
                 }
             }
 
-            //peak hour
+            //peak hour (numaram cati clienti sunt total in toate cozile)
             int inQueues = clientsInQueues();
             if (inQueues > peakClients) {
                 peakClients = inQueues;
